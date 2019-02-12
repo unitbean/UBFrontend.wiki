@@ -63,7 +63,7 @@ Application -> Service Workers
 * Sync - синхронизация версий SW
 * Message - единственный канал связи между SW и основным кодом приложения
 
-### Возможные сценарии использования
+### Кеш и offline версия сайта
 При обработке http запросов в событии Fetch мы можем кешировать данные. Это значит, что при отсутствии доступа к интернету или же ошибки сервера, мы можем отдавать пользователю ранее закешированную информацию. Так же в кеше можно хранить статичные файлы, тем самым создавая offline версию своего сайта, которая будет отрабатывать во время недоступности сервера. 
 Я вижу это полезным в следующем случае:
 * Клиент оформляет заказ
@@ -81,6 +81,8 @@ Application -> Service Workers
 * Кешируем данные об оформленом заказе
 * Благодарим клиента за заказ и сообщаем, что заказ будет отправлен на сервер сразу после того, как доступ к нему будет восстановлен ( не забываем, что SW работает ВНЕ основного потока, поэтому пользователь может идти дальше по своим делам)
 * Как только соединение восстановлено, завершаем заказ и отображаем web-push для клиента "Заказ успешно отправлен на сервер"
+
+### Web-push notification
 
 Следующий кейс это web пуши. 
 Можно настроить работу с Firebase (либо генерировать пуши в SW ) и обрабатывать пуши в браузере. Также можно обрабатывать клики по пушам и делать кастомную логику. Про пуши лучше рассказать на примере Золушки, что я и сделаю ниже.
@@ -111,7 +113,7 @@ componentWillMount() {
 
 ...
 
-async registerServiceWorker(){
+registerServiceWorker(){
     let app = firebase.initializeApp(config);
     let messaging = firebase.messaging()
     //Вызывает алерт для получения разрешения отображения пушей
@@ -145,17 +147,17 @@ _App.jsx_
 Сам файл service-worker.js распологаем в папке /public. При сборке webpack-ом он скопируется в /build и тем самым будет иметь область видимости над всем нашим проектом.
 
 ```javascript
-self.addEventListener('install', function(event) {
+self.addEventListener('install', (event) => {
   //Активирует текущую версию SW для всеx вкладок, даже не обновленных
   event.waitUntil(self.skipWaiting());
 });
-self.addEventListener('activate', function(event) {
+self.addEventListener('activate', (event) => {
   //Позволяет активному SW устанавливать себя в качестве контроллера для всех клиентов в своей области
   event.waitUntil(self.clients.claim());
 });
 
 //Слушатель для пушей
-self.addEventListener('push', function(event) {
+self.addEventListener('push', (event) => {
   try {
     //Парсим событие от Firebase
     let push = JSON.parse(event.data.text()).notification
@@ -172,8 +174,8 @@ self.addEventListener('push', function(event) {
   }
 });
 //Обработка клика на push
-self.addEventListener('notificationclick', (event)=>{
-  const target = event.notification.data.url || '/';
+self.addEventListener('notificationclick', (event) => {
+    const target = event.notification.data.url || '/';
     event.notification.close();
 
     // этот код должен проверять список открытых вкладок и переключатся на открытую
@@ -181,7 +183,7 @@ self.addEventListener('notificationclick', (event)=>{
     event.waitUntil(clients.matchAll({
         type: 'window',
         includeUncontrolled: true
-    }).then(function(clientList) {
+    }).then((clientList) => {
         for (var i = 0; i < clientList.length; i++) {
             var client = clientList[i];
             if (client.url == target && 'focus' in client) {
